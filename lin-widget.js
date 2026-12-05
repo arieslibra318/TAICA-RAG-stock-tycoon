@@ -45,6 +45,7 @@
   .lw-card a{color:#7fb7ff;word-break:break-all}.lw-card .txt{max-height:4.65em;overflow:hidden;cursor:pointer;color:#cfdbe8;margin-bottom:4px}.lw-card .txt.full{max-height:none}
   .lw-chips{display:flex;flex-wrap:wrap;gap:6px;padding:0 14px 8px}
   .lw-chip{background:var(--lw-panel);border:1px solid var(--lw-line);color:var(--lw-text);border-radius:14px;padding:4px 10px;font-size:12.5px;cursor:pointer}.lw-chip:hover{border-color:var(--lw-gold)}
+  .lw-sugg{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 2px;align-items:center}.lw-sugg i{font-style:normal;font-size:12px;opacity:.75;width:100%}.lw-sugg .lw-chip{text-align:left}
   .lw-in{display:flex;align-items:flex-end;gap:8px;padding:10px 12px;border-top:1px solid var(--lw-line);background:var(--lw-panel)}
   .lw-in textarea{flex:1;resize:none;height:40px;max-height:96px;border:1px solid var(--lw-line);background:var(--lw-bg);color:var(--lw-text);border-radius:10px;padding:9px 10px;font:inherit;font-size:14px;outline:none}
   .lw-in textarea:focus{border-color:var(--lw-gold)}
@@ -81,12 +82,12 @@
     <path d="M50 52v6" stroke="#d9a888" stroke-width="2.2" stroke-linecap="round"/><path d="M42 63q8 7 16 0" stroke="#8a4a3a" stroke-width="2.6" fill="none" stroke-linecap="round"/>
     <path d="M38 60q12 9 24 0q-4 4-12 4t-12-4z" fill="#dfe3e8" opacity=".9"/></svg>`;
 
-  const EXAMPLES = ['國泰金（當年的國泰）股價最高漲到多少？', '證所稅風暴時，台股連續幾個營業日幾近無量下跌？', '新竹科學園區是哪一年成立的？', '聽說 1988 年證所稅宣布後台股連續跌停了 30 天，對嗎？'];
+  const EXAMPLES = ['證所稅風暴時，台股連續幾個營業日幾近無量下跌？', '國泰金（當年的國泰）股價最高漲到多少？', '融資最多可以借幾成？自備款要幾成？', '遊戲裡融資追繳的期限跟現實一樣嗎？'];
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const bigrams = s => { s = String(s).replace(/[\s，。？！、,.?!]/g, ''); const o = new Set(); for (let i = 0; i < s.length - 1; i++) o.add(s.substr(i, 2)); return o; };
 
   const W = {
-    opt: {}, rag: true, cmp: false, busy: false, history: [], cache: null, opened: false, log: [], tester: '',
+    opt: {}, rag: true, cmp: false, busy: false, history: [], asked: [], cache: null, opened: false, log: [], tester: '',
     init(opt) {
       this.opt = Object.assign({ endpoint: '', cache: null, title: '林教授', subtitle: '台股歷史顧問', timeoutMs: 45000, greeting:
         '你好，我是林教授。台股的歷史、制度和名詞，都可以問我。\n右上方的開關可以決定我要不要「先查史料再回答」。\n（我只談歷史與制度，不預測股價、不推薦個股。）' }, opt || {});
@@ -146,7 +147,7 @@
     },
     async send(q) {
       q = (q || this.$ta.value).trim(); if (!q || this.busy) return;
-      this.$ta.value = ''; this.$chips.style.display = 'none'; this.add('me', esc(q));
+      this.$ta.value = ''; this.$chips.style.display = 'none'; this.asked.push(q); this.$msgs.querySelectorAll('.lw-sugg').forEach(e => e.remove()); this.add('me', esc(q));
       this.busy = true; this.$send.disabled = true;
       const wait = this.add('bot', '<span class="lw-dots"><span></span><span></span><span></span></span>');
       if (this.cmp) {
@@ -193,7 +194,24 @@
       this.log.push(entry); this.save(); this.cnt();
       const rt = document.createElement('div'); rt.className = 'lw-rate'; rt.innerHTML = '<i>評分：</i>' + ['正確', '部分正確', '錯誤／編造', '正確拒答'].map(t => `<button>${t}</button>`).join('');
       rt.querySelectorAll('button').forEach(bn => bn.onclick = () => { const on = bn.classList.contains('on'); rt.querySelectorAll('button').forEach(o => o.classList.remove('on')); if (!on) bn.classList.add('on'); entry.rating = on ? '' : bn.textContent; this.save(); });
-      el.appendChild(rt); this.scroll();
+      el.appendChild(rt);
+      if (!this.cmp || r.mode === 'rag') this.suggest(el, q, r);
+      this.scroll();
+    },
+    suggest(el, q, r) {   // 建議下一題：優先找和這次史料卡重疊的題目（都是題庫裡確認史料能回答的問題）
+      const seen = this.asked.map(bigrams), same = t => seen.some(a => { let n = 0; a.forEach(g => { if (t.has(g)) n++; }); return n / Math.max(1, Math.min(a.size, t.size)) >= 0.6; });
+      const pool = this.cache ? Object.values(this.cache).filter(v => v.level !== '超出範圍') : EXAMPLES.map(question => ({ question, cards: [] }));
+      const ids = (r.cards || []).map(c => c.id), qb = bigrams(q);
+      const scored = pool.filter(v => !same(bigrams(v.question))).map(v => {
+        const cs = (v.cards || []).map(c => c.id); let s = 0;
+        cs.forEach((c, i) => { const j = ids.indexOf(c); if (j >= 0) s += (4 - i) * (4 - j); });
+        if (!ids.length) { const t = bigrams(v.question); qb.forEach(g => { if (t.has(g)) s += 1; }); }
+        return { q: v.question, s: s + Math.random() * 0.5 };
+      }).sort((a, b) => b.s - a.s).slice(0, 3);
+      if (!scored.length) return;
+      const box = document.createElement('div'); box.className = 'lw-sugg'; box.innerHTML = '<i>可以接著問：</i>';
+      scored.forEach(x => { const b = document.createElement('button'); b.className = 'lw-chip'; b.textContent = x.q; b.onclick = () => this.send(x.q); box.appendChild(b); });
+      el.appendChild(box);
     },
     render(r, cached) {
       const rag = r.mode === 'rag', ids = new Set((r.cards || []).map(c => c.id));
