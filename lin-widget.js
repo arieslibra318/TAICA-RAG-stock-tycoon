@@ -139,7 +139,7 @@
     add(cls, html) { const d = document.createElement('div'); d.className = 'lw-m ' + cls; d.innerHTML = html; this.$msgs.appendChild(d); this.scroll(); return d; },
     sys(t) { return this.add('sys', esc(t)); }, bot(t) { return this.add('bot', esc(t)); },
     async getAns(q, rag, hist) {
-      try { return { r: await this.ask(q, rag, hist), cached: false }; }
+      try { const r = await this.ask(q, rag, hist); return r.code === 'rate' ? { r, rate: true } : { r, cached: false }; }
       catch (e) {
         const r = this.fromCache(q, rag);
         return r ? { r, cached: true } : { r: { ok: false, error: '現在連不到史料室（' + (e.message || e) + '）。可以點下方範例題，播放預先錄好的回答。' }, cached: true, fail: true };
@@ -153,13 +153,13 @@
       if (this.cmp) {
         const [a, b] = await Promise.all([this.getAns(q, false, []), this.getAns(q, true, [])]);
         wait.remove(); this.busy = false; this.$send.disabled = false;
-        for (const x of [a, b]) this.show(q, x);
-        if (a.fail || b.fail) this.$chips.style.display = '';
+        if (a.rate || b.rate) this.busyNote(); else for (const x of [a, b]) this.show(q, x);
+        if (a.fail || b.fail || a.rate || b.rate) this.$chips.style.display = '';
       } else {
         const x = await this.getAns(q, this.rag, this.history);
         wait.remove(); this.busy = false; this.$send.disabled = false;
-        this.show(q, x);
-        if (x.fail) this.$chips.style.display = ''; else if (x.cached) this.$chips.style.display = '';
+        if (x.rate) this.busyNote(); else this.show(q, x);
+        if (x.fail || x.rate) this.$chips.style.display = ''; else if (x.cached) this.$chips.style.display = '';
         if (x.r.ok) { this.history.push({ role: 'user', content: q }, { role: 'assistant', content: x.r.answer }); this.history = this.history.slice(-8); }
       }
       this.$ta.focus();
@@ -185,6 +185,11 @@
       if (!best || bs < 0.6) return null;
       const ans = rag ? best.rag : best.no_rag; if (!ans) return null;
       return { ok: true, mode: rag ? 'rag' : 'no_rag', answer: ans, cards: rag ? (best.cards || []) : [], model: best.model || 'cached' };
+    },
+    busyNote() {   // 限速（自家每分鐘上限或 Groq 429）：用林教授的口吻請玩家稍等，並把範例題叫出來
+      this.add('bot', '林教授忙不過來，請稍等一分鐘再問 🙏<br><span style="opacity:.75;font-size:12.5px">這段時間可以先點下方的範例題，看看預先錄好的回答。</span>');
+      const ph = this._ph = this._ph || this.$ta.placeholder; let s = 60;
+      clearInterval(this._cd); this._cd = setInterval(() => { s--; this.$ta.placeholder = s > 0 ? `林教授喝口茶中…約 ${s} 秒後可以再問` : ph; if (s <= 0) clearInterval(this._cd); }, 1000);
     },
     show(q, x) {
       const r = x.r;
