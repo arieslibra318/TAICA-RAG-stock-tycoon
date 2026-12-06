@@ -221,7 +221,7 @@
     render(r, cached) {
       const rag = r.mode === 'rag', ids = new Set((r.cards || []).map(c => c.id));
       let html = `<span class="lw-tag ${rag ? 'rag' : 'no'}">${rag ? '史料檢索 RAG' : '無 RAG（憑記憶）'}</span>` + (cached ? '<span class="lw-tag cache">預存回答</span>' : '') + '<br>';
-      html += esc(r.answer).replace(/【([A-D]\d+b?)】/g, (m, id) => ids.has(id) ? `<span class="lw-cid" data-id="${id}">【${id}】</span>` : m);
+      html += esc(r.answer).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>').replace(/【([A-D]\d+b?)】/g, (m, id) => ids.has(id) ? `<span class="lw-cid" data-id="${id}">【${id}】</span>` : m);
       if (rag && r.cards && r.cards.length) {
         html += `<details class="lw-cards"><summary>查看史料卡（${r.cards.length}）</summary>` + r.cards.map(c => {
           const srcs = (c.sources || []).slice(0, 3).map(s => `<a href="${esc(s.url)}" target="_blank" rel="noopener">${esc(s.name)}</a>`).join('、');
