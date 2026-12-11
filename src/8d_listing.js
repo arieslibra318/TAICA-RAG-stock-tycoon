@@ -49,8 +49,8 @@ function delistSettle(i, px) {
   return `${s.name}今天收盤後終止上市${h || m || t ? `，你的部位以最後收盤價 ${px.toFixed(2)} 元清算，${got >= 0 ? '拿回' : '倒賠'} ${money(Math.abs(got))} 元` : ''}`;
 }
 
-/* ---------- 融資券：收盤低於 130% 先發追繳令，兩天內沒補足就強制平倉 ---------- */
-const CALL_TARGET = 1.66, CALL_DAYS = 2;
+/* ---------- 融資券：收盤低於 130% 先發追繳令，下一個交易日（T+1）收盤前沒補足就強制平倉。現實是 T+2，遊戲刻意縮短以便區分 ---------- */
+const CALL_TARGET = 1.66, CALL_DAYS = 1;
 function callNeed(c) {
   const i = STOCKS.findIndex(s => s.id === c.id), p = prices()[i];
   if (c.kind === 'mar') { const m = S.mar[c.id]; return m ? Math.max(0, m.loan - m.q * LOT * p / CALL_TARGET) : 0; }
@@ -70,7 +70,7 @@ function checkCall(s, kind, r, msgs, liquidate) {
   S.calls = S.calls || {}; const key = s.id + ':' + kind, c = S.calls[key], nm = kind === 'mar' ? '融資' : '融券', act = kind === 'mar' ? '斷頭賣出' : '回補';
   if (r >= MAINT) { if (c) { delete S.calls[key]; msgs.push(`${s.name}${nm}維持率回到 ${Math.round(r * 100)}%，追繳解除`); } return; }
   if (r < 1 || (c && S.day >= c.due)) { liquidate(); delete S.calls[key]; msgs.push(`${s.name}${nm}${r < 1 ? '維持率跌破 100%' : '追繳期限到了還沒補足'}，被證券行強制${act}`); return; }
-  if (!c) { S.calls[key] = { id: s.id, kind, due: S.day + CALL_DAYS }; GAME.callRing = true; msgs.push(`營業員小美發出追繳令：${s.name}${nm}維持率剩 ${Math.round(r * 100)}%，請在第 ${S.day + CALL_DAYS} 天收盤前補繳（看盤畫面上方），或自己先賣掉，否則會被強制${act}`); }
+  if (!c) { S.calls[key] = { id: s.id, kind, due: S.day + CALL_DAYS }; GAME.callRing = true; msgs.push(`營業員小美發出追繳令：${s.name}${nm}維持率剩 ${Math.round(r * 100)}%，請在下一個交易日（第 ${S.day + CALL_DAYS} 天，T+1）收盤前補繳（看盤畫面上方），或自己先賣掉，否則會被強制${act}`); }
   else msgs.push(`追繳中：${s.name}${nm}維持率 ${Math.round(r * 100)}%，期限是第 ${c.due} 天收盤`);
 }
 
