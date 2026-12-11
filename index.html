@@ -1302,9 +1302,9 @@ const START_CASH = 2000000;
 const YEAR_OPEN = { 1985: 838, 1986: 835, 1987: 1039, 1988: 2340, 1989: 5119, 1990: 9624, 1991: 4530, 1992: 4600, 1993: 3377, 1994: 6070, 1995: 7124, 1996: 5173 };
 let IDX_BASE = 4500;
 const VOL_K = 1.5;   // 80 年代末個股波動大，漲停跌停是家常便飯（只放大個股，不改大盤）
-// 融資券（依台股常見規定簡化）：融資成數 6 成、融券保證金 9 成、維持率 130%
+// 融資券（依台股常見規定簡化）：融資成數 6 成、融券保證金 9 成、維持率 120%（比照 2026/11/24 起的現行規定）
 let SHORT_MARGIN = 0.9, LOAN_DAY = 0.065 / 250;   // 升上中實戶後會變優惠（applyPerks）
-const MARGIN_LOAN = 0.6, MAINT = 1.3, SHORT_FEE = 0.0008, PHONE_PRICE = 60000;
+const MARGIN_LOAN = 0.6, MAINT = 1.2, SHORT_FEE = 0.0008, PHONE_PRICE = 60000;
 
 /* 事件卡：前兆（消息）→ 爆發 → 餘波。ref 是改編的真實歷史。 */
 const EVENTS = [
@@ -2104,8 +2104,8 @@ function renderTrade() {
   });
   const note = {
     cash: `1 張＝1000 股。手續費 ${+(FEE * 100).toFixed(4)}%${FEE < FEE0 ? `（${RANKS[S.rank].name}優惠）` : ''}，賣出另收證券交易稅 0.3%（依現行制度簡化）。漲停時買不到、跌停時賣不掉。`,
-    mar: '融資＝自備 4 成、向證券商借 6 成來買股票，每天要付利息（年息約 6.5%）。維持率＝股票市值 ÷ 借款，收盤時低於 130% 營業員會發追繳令，下一個交易日（T+1）收盤前要補繳到 166% 或自己賣掉（現實是 T+2，遊戲刻意縮短），否則強制「斷頭」；跌破 100% 會立刻斷頭。全額交割股不能融資融券。漲得多賺得多，跌的時候也賠得快。',
-    sht: `融券＝先借股票來賣，等股價跌了再買回來（回補）賺差價，行情偏空時特別有用。要先繳 ${Math.round(SHORT_MARGIN * 10)} 成保證金，另收借券費 0.08%。維持率＝（保證金＋賣出價款）÷ 股票市值，收盤時低於 130% 會收到追繳令，下一個交易日（T+1）收盤前沒補足就強制回補。跌停時不能放空、漲停時回補不到。`,
+    mar: '融資＝自備 4 成、向證券商借 6 成來買股票，每天要付利息（年息約 6.5%）。維持率＝股票市值 ÷ 借款，收盤時低於 120% 營業員會發追繳令，下一個交易日（T+1）收盤前要補繳到 166% 或自己賣掉（現實是 T+2，遊戲刻意縮短），否則強制「斷頭」；跌破 100% 會立刻斷頭。全額交割股不能融資融券。漲得多賺得多，跌的時候也賠得快。',
+    sht: `融券＝先借股票來賣，等股價跌了再買回來（回補）賺差價，行情偏空時特別有用。要先繳 ${Math.round(SHORT_MARGIN * 10)} 成保證金，另收借券費 0.08%。維持率＝（保證金＋賣出價款）÷ 股票市值，收盤時低於 120% 會收到追繳令，下一個交易日（T+1）收盤前沒補足就強制回補。跌停時不能放空、漲停時回補不到。`,
   }[trMode];
   const LL = limitOf(S.day);
   h += `</table></div><p class="note"><b>今日漲跌幅限制：漲 ${Math.round(LL.up * 1000) / 10}%／跌 ${Math.round(LL.dn * 1000) / 10}%${LL.ns ? '，暫停平盤以下融券放空' : ''}</b>。${note}公司與行情皆為虛構。</p>`;
@@ -2175,7 +2175,7 @@ function order(id, q, mode = 'cash') {
   S.tradeDay = S.day; dexSeen(id, true); if (mode !== 'cash') S.usedMargin = true; moreOnOrder(id, mode, buy, win);
   tidy(); sfx('coin'); renderTrade(); refreshHUD(); saveGame();
 }
-// 收盤：下市清算、融資付利息、檢查維持率（低於 130% 先追繳，期限到了才強制平倉）
+// 收盤：下市清算、融資付利息、檢查維持率（低於 120% 先追繳，期限到了才強制平倉）
 function settleMargin() {
   const d = S.day, p = SEASON.close[d], msgs = []; S.calls = S.calls || {};
   if (SEASON.delist && SEASON.delist.day === d) msgs.push(delistSettle(SEASON.delist.i, p[SEASON.delist.i]));
@@ -2911,9 +2911,9 @@ function celebrate(text, good) {
   } else { sfx('bad'); flash('rgba(20,150,90,.7)'); buzz([40, 50, 40]); }
 }
 function marginWarn(s, r, kind) {
-  const lv = r < 1.36 ? 2 : r < 1.45 ? 1 : 0; if (lv <= (PULSE.warn[s.id] || 0)) return; PULSE.warn[s.id] = lv;
+  const lv = r < MAINT + 0.06 ? 2 : r < MAINT + 0.15 ? 1 : 0; if (lv <= (PULSE.warn[s.id] || 0)) return; PULSE.warn[s.id] = lv;
   ring(); flash('rgba(215,38,61,.8)', true); buzz([200, 100, 200]);
-  toast(`<b class="down">營業員小美緊急來電</b>：你的${s.name}${kind}維持率剩 ${Math.round(r * 100)}%，${lv === 2 ? '再跌一點就會被斷頭！' : '快接近 130% 的斷頭線了。'}可以先賣掉一部分或停損。`);
+  toast(`<b class="down">營業員小美緊急來電</b>：你的${s.name}${kind}維持率剩 ${Math.round(r * 100)}%，${lv === 2 ? '再跌一點就會被斷頭！' : '快接近 ${Math.round(MAINT * 100)}% 的追繳線了。'}可以先賣掉一部分或停損。`);
 }
 function marketPulse() {
   const key = `${S.season}-${S.day}`; if (PULSE.day !== key) { PULSE.day = key; PULSE.lim = {}; PULSE.warn = {}; }
@@ -3040,7 +3040,7 @@ function delistSettle(i, px) {
   return `${s.name}今天收盤後終止上市${h || m || t ? `，你的部位以最後收盤價 ${px.toFixed(2)} 元清算，${got >= 0 ? '拿回' : '倒賠'} ${money(Math.abs(got))} 元` : ''}`;
 }
 
-/* ---------- 融資券：收盤低於 130% 先發追繳令，下一個交易日（T+1）收盤前沒補足就強制平倉。現實是 T+2，遊戲刻意縮短以便區分 ---------- */
+/* ---------- 融資券：收盤低於 120% 先發追繳令，下一個交易日（T+1）收盤前沒補足就強制平倉。現實是 T+2，遊戲刻意縮短以便區分 ---------- */
 const CALL_TARGET = 1.66, CALL_DAYS = 1;
 function callNeed(c) {
   const i = STOCKS.findIndex(s => s.id === c.id), p = prices()[i];
@@ -4265,4 +4265,4 @@ async function boot() {
 }
 boot();
 </script>
-<script src="lin-widget.js?v=202612111845"></script><script src="lin-init.js?v=202612111845"></script>
+<script src="lin-widget.js?v=202612111853"></script><script src="lin-init.js?v=202612111853"></script>

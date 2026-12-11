@@ -55,9 +55,9 @@ function celebrate(text, good) {
   } else { sfx('bad'); flash('rgba(20,150,90,.7)'); buzz([40, 50, 40]); }
 }
 function marginWarn(s, r, kind) {
-  const lv = r < 1.36 ? 2 : r < 1.45 ? 1 : 0; if (lv <= (PULSE.warn[s.id] || 0)) return; PULSE.warn[s.id] = lv;
+  const lv = r < MAINT + 0.06 ? 2 : r < MAINT + 0.15 ? 1 : 0; if (lv <= (PULSE.warn[s.id] || 0)) return; PULSE.warn[s.id] = lv;
   ring(); flash('rgba(215,38,61,.8)', true); buzz([200, 100, 200]);
-  toast(`<b class="down">營業員小美緊急來電</b>：你的${s.name}${kind}維持率剩 ${Math.round(r * 100)}%，${lv === 2 ? '再跌一點就會被斷頭！' : '快接近 130% 的斷頭線了。'}可以先賣掉一部分或停損。`);
+  toast(`<b class="down">營業員小美緊急來電</b>：你的${s.name}${kind}維持率剩 ${Math.round(r * 100)}%，${lv === 2 ? '再跌一點就會被斷頭！' : '快接近 ${Math.round(MAINT * 100)}% 的追繳線了。'}可以先賣掉一部分或停損。`);
 }
 function marketPulse() {
   const key = `${S.season}-${S.day}`; if (PULSE.day !== key) { PULSE.day = key; PULSE.lim = {}; PULSE.warn = {}; }

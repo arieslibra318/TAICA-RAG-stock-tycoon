@@ -49,7 +49,7 @@ function delistSettle(i, px) {
   return `${s.name}今天收盤後終止上市${h || m || t ? `，你的部位以最後收盤價 ${px.toFixed(2)} 元清算，${got >= 0 ? '拿回' : '倒賠'} ${money(Math.abs(got))} 元` : ''}`;
 }
 
-/* ---------- 融資券：收盤低於 130% 先發追繳令，下一個交易日（T+1）收盤前沒補足就強制平倉。現實是 T+2，遊戲刻意縮短以便區分 ---------- */
+/* ---------- 融資券：收盤低於 120% 先發追繳令，下一個交易日（T+1）收盤前沒補足就強制平倉。現實是 T+2，遊戲刻意縮短以便區分 ---------- */
 const CALL_TARGET = 1.66, CALL_DAYS = 1;
 function callNeed(c) {
   const i = STOCKS.findIndex(s => s.id === c.id), p = prices()[i];
