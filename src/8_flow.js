@@ -586,8 +586,9 @@ function showExtra(e) {
   return new Promise(res => {
     GAME.busy = true;
     $('extra').innerHTML = `<div class="mast"><b>號外</b><span>城中日報・第 ${S.day} 個交易日</span></div><h2>${e.def.head}</h2><p>${e.def.body}</p><p class="ref">歷史小百科：${e.def.ref}</p><div class="row"><button class="btn pri" id="extOk">知道了</button></div>`;
-    $('ext').classList.remove('hide'); sfx('extra');
-    $('extOk').onclick = () => { $('ext').classList.add('hide'); GAME.busy = false; res(); };
+    $('ext').classList.remove('hide'); document.body.classList.add('ext-open'); sfx('extra');
+    $('extOk').onclick = () => { $('ext').classList.add('hide'); document.body.classList.remove('ext-open'); GAME.busy = false; res(); };
+    $('ext').onclick = e => { if (e.target === $('ext')) $('extOk').click(); };
   });
 }
 function showSummary() {
@@ -728,8 +729,9 @@ function morningPaper() {
       ${trendNote(d)}${eraNews(d)}${ev ? `<p><b>焦點新聞</b>：${ev.def.head}</p>` : ''}${listNews(d)}
       <p class="ref">8:00 日本、韓國股市開盤，可以先看國際盤的方向；9:00 台股開盤，13:30 收盤。</p>
       <div class="row"><button class="btn pri" id="extOk">看完了</button></div>`;
-    $('ext').classList.remove('hide'); sfx('tick');
-    $('extOk').onclick = () => { $('ext').classList.add('hide'); GAME.busy = false; res(); };
+    $('ext').classList.remove('hide'); document.body.classList.add('ext-open'); sfx('tick');
+    $('extOk').onclick = () => { $('ext').classList.add('hide'); document.body.classList.remove('ext-open'); GAME.busy = false; res(); };
+    $('ext').onclick = e => { if (e.target === $('ext')) $('extOk').click(); };
   });
 }
 function setChip(id, html) { const el = $(id).lastElementChild; if (el.innerHTML !== html) { el.innerHTML = html; $(id).classList.remove('bump'); void $(id).offsetWidth; $(id).classList.add('bump'); } }
